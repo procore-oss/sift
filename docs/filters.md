@@ -203,10 +203,11 @@ Validation and value parsing match the positive filter of the same `type`.
 
 When combined with `allow_nil: true`:
 
-- `?filters[exclude_priority]=null` produces `WHERE priority IS NOT NULL`
-- `?filters[exclude_priority][]=null&filters[exclude_priority][]=5` produces `WHERE priority IS NOT NULL AND priority NOT IN (5)`
+- `?filters[exclude_priority]=null` produces `WHERE priority IS NOT NULL` (excludes only `NULL` rows)
+- `?filters[exclude_priority]=5` produces `WHERE priority IS NULL OR priority != 5` (excludes only `5`, keeping `NULL` rows)
+- `?filters[exclude_priority][]=null&filters[exclude_priority][]=5` produces `WHERE priority IS NOT NULL AND priority NOT IN (5)` (excludes both `NULL` and `5`)
 
-> On nullable columns, standard SQL `!=` and `NOT IN` do not return rows where the column is `NULL`. Use `negate: true` on `NOT NULL` columns (such as primary keys) or combine with `allow_nil: true` when `NULL` rows should be handled explicitly.
+> Without `allow_nil: true`, standard SQL `!=` and `NOT IN` do not return rows where the column is `NULL`. Use `negate: true` on `NOT NULL` columns (such as primary keys), or add `allow_nil: true` on nullable columns to keep `NULL` rows unless `null` is explicitly excluded.
 
 `negate: true` is not supported for `type: :scope` or `type: :jsonb` and raises `ArgumentError`.
 

@@ -21,6 +21,9 @@ class PostsController < ApplicationController
   filter_on :nullable_title, type: :string, internal_name: :title, allow_nil: true
   filter_on :exclude_id, type: :int, internal_name: :id, negate: true
   filter_on :exclude_title, type: :string, internal_name: :title, negate: true
+  filter_on :exclude_visible, type: :boolean, internal_name: :visible, negate: true
+  filter_on :exclude_rating, type: :decimal, internal_name: :rating, negate: true
+  filter_on :exclude_published_at, type: :datetime, internal_name: :published_at, negate: true
   filter_on :exclude_nullable_priority, type: :int, internal_name: :priority, allow_nil: true, negate: true
   filter_on :body2, type: :scope, internal_name: :body2, default: ->(c) { c.order(:body) }
 

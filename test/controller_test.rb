@@ -592,4 +592,100 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     returned_ids = json.map { |p| p["id"] }
     assert_equal [post_with_ten.id], returned_ids
   end
+
+  test "it keeps null rows when negate: true is combined with allow_nil: true and only non-null values are excluded" do
+    post_with_nil = Post.create!(priority: nil)
+    Post.create!(priority: 5)
+    post_with_ten = Post.create!(priority: 10)
+
+    get("/posts", params: { filters: { exclude_nullable_priority: 5 } })
+
+    json = JSON.parse(@response.body)
+    returned_ids = json.map { |p| p["id"] }.sort
+    assert_equal [post_with_nil.id, post_with_ten.id].sort, returned_ids
+  end
+
+  test "it combines negated allow_nil filter with another filter without leaking outer rows" do
+    visible_nil = Post.create!(visible: true, priority: nil)
+    Post.create!(visible: true, priority: 5)
+    visible_ten = Post.create!(visible: true, priority: 10)
+    Post.create!(visible: false, priority: nil)
+
+    get("/posts", params: { filters: { visible: "1", exclude_nullable_priority: 5 } })
+
+    json = JSON.parse(@response.body)
+    returned_ids = json.map { |p| p["id"] }.sort
+    assert_equal [visible_nil.id, visible_ten.id].sort, returned_ids
+  end
+
+  test "it handles a large range on a negated allow_nil int filter without expanding it" do
+    post_with_nil = Post.create!(priority: nil)
+    Post.create!(priority: 5)
+
+    get("/posts", params: { filters: { exclude_nullable_priority: "1...999999999" } })
+
+    json = JSON.parse(@response.body)
+    returned_ids = json.map { |p| p["id"] }
+    assert_equal [post_with_nil.id], returned_ids
+  end
+
+  test "it rejects blank and malformed inputs on negated int filters" do
+    ["", [], "[]", ["", "5"], "-1"].each do |invalid|
+      get("/posts", params: { filters: { exclude_id: invalid } })
+
+      assert_equal "400", @response.code, "expected #{invalid.inspect} to return 400"
+      json = JSON.parse(@response.body)
+      assert_equal({ "errors" => { "exclude_id" => ["must be integer, array of integers, or range"] } }, json)
+    end
+  end
+
+  test "it excludes multiple strings by array with negate: true" do
+    Post.create!(title: "hello")
+    Post.create!(title: "world")
+    kept = Post.create!(title: "keep")
+
+    get("/posts", params: { filters: { exclude_title: ["hello", "world"] } })
+
+    json = JSON.parse(@response.body)
+    returned_ids = json.map { |p| p["id"] }
+    assert_equal [kept.id], returned_ids
+  end
+
+  test "it excludes boolean true and false with negate: true" do
+    visible_post = Post.create!(visible: true)
+    hidden_post = Post.create!(visible: false)
+
+    get("/posts", params: { filters: { exclude_visible: "0" } })
+    json = JSON.parse(@response.body)
+    returned_ids = json.map { |p| p["id"] }
+    assert_equal [visible_post.id], returned_ids
+
+    get("/posts", params: { filters: { exclude_visible: "1" } })
+    json = JSON.parse(@response.body)
+    returned_ids = json.map { |p| p["id"] }
+    assert_equal [hidden_post.id], returned_ids
+  end
+
+  test "it excludes a decimal value with negate: true" do
+    Post.create!(rating: 1.5)
+    kept = Post.create!(rating: 4.5)
+
+    get("/posts", params: { filters: { exclude_rating: "1.5" } })
+
+    assert_equal "200", @response.code
+    json = JSON.parse(@response.body)
+    returned_ids = json.map { |p| p["id"] }
+    assert_equal [kept.id], returned_ids
+  end
+
+  test "it excludes a datetime range with negate: true" do
+    Post.create!(published_at: DateTime.parse("2020-01-01T12:00:00Z"))
+    kept = Post.create!(published_at: DateTime.parse("2020-01-05T12:00:00Z"))
+
+    get("/posts", params: { filters: { exclude_published_at: "2020-01-01T00:00:00Z...2020-01-02T00:00:00Z" } })
+
+    json = JSON.parse(@response.body)
+    returned_ids = json.map { |p| p["id"] }
+    assert_equal [kept.id], returned_ids
+  end
 end

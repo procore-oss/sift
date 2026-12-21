@@ -36,7 +36,7 @@ module Sift
     end
 
     def apply_negated_null_aware_conditions(collection, value)
-      values = Array(value)
+      values = value.is_a?(Array) ? value : [value]
       has_null = values.any? { |v| null_value?(v) }
       non_null_values = values.reject { |v| null_value?(v) }
 
@@ -46,7 +46,8 @@ module Sift
       elsif has_null
         collection.where.not(@param.internal_name => nil)
       else
-        collection.where.not(@param.internal_name => value)
+        collection.where(@param.internal_name => nil)
+          .or(collection.where.not(@param.internal_name => value))
       end
     end
 

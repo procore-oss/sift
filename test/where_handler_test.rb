@@ -153,4 +153,58 @@ class WhereHandlerTest < ActiveSupport::TestCase
     assert_includes sql, %("posts"."priority" IS NOT NULL)
     assert_includes sql, %("posts"."priority" != 5)
   end
+
+  test "for negated allow_nil params with non-null value only it keeps NULL rows" do
+    parameter = Sift::Parameter.new(:exclude_priority, :int, :priority, allow_nil: true, negate: true)
+    handler = Sift::WhereHandler.new(parameter)
+
+    relation = handler.call(Post.all, 5, {}, [])
+    sql = relation.to_sql
+
+    assert_includes sql, %("posts"."priority" IS NULL)
+    assert_includes sql, %("posts"."priority" != 5)
+  end
+
+  test "for negated allow_nil params with a large Range it does not expand the range" do
+    parameter = Sift::Parameter.new(:exclude_priority, :int, :priority, allow_nil: true, negate: true)
+    handler = Sift::WhereHandler.new(parameter)
+
+    relation = handler.call(Post.all, 1..1_000_000_000, {}, [])
+    sql = relation.to_sql
+
+    assert_includes sql, %("posts"."priority" IS NULL)
+    assert_includes sql, "BETWEEN"
+  end
+
+  test "for negated allow_nil params with pre-scoped collection it preserves outer predicates" do
+    parameter = Sift::Parameter.new(:exclude_priority, :int, :priority, allow_nil: true, negate: true)
+    handler = Sift::WhereHandler.new(parameter)
+
+    post_visible_nil = Post.create!(visible: true, priority: nil)
+    Post.create!(visible: true, priority: 5)
+    post_visible_ten = Post.create!(visible: true, priority: 10)
+    Post.create!(visible: false, priority: nil)
+
+    relation = handler.call(Post.where(visible: true), 5, {}, [])
+
+    assert_equal [post_visible_nil.id, post_visible_ten.id].sort, relation.pluck(:id).sort
+  end
+
+  test "for negated allow_nil params with duplicate null tokens it builds IS NOT NULL" do
+    parameter = Sift::Parameter.new(:exclude_priority, :int, :priority, allow_nil: true, negate: true)
+    handler = Sift::WhereHandler.new(parameter)
+
+    relation = handler.call(Post.all, ["null", "NULL"], {}, [])
+
+    assert_includes relation.to_sql, %("posts"."priority" IS NOT NULL)
+  end
+
+  test "for negated boolean false it builds a negated boolean clause" do
+    parameter = Sift::Parameter.new(:exclude_visible, :boolean, :visible, negate: true)
+    handler = Sift::WhereHandler.new(parameter)
+
+    relation = handler.call(Post.all, false, {}, [])
+
+    assert_includes relation.to_sql, %("posts"."visible" !=)
+  end
 end

@@ -103,4 +103,34 @@ class FilterTest < ActiveSupport::TestCase
       Sift::Filter.new(:metadata, :jsonb, :metadata, nil, nil, [], nil, negate: true)
     end
   end
+
+  test "it coerces negate: nil to false" do
+    filter = Sift::Filter.new(:id, :int, :id, nil, nil, [], nil, negate: nil)
+
+    assert_equal false, filter.parameter.negate
+  end
+
+  test "it still raises unknown filter type when negate is true" do
+    error = assert_raise RuntimeError do
+      Sift::Filter.new(:id, :foo, :id, nil, nil, [], nil, negate: true)
+    end
+
+    assert_equal "unknown filter type: foo", error.message
+  end
+
+  test "filter_on raises ArgumentError when negate is true for scope or jsonb" do
+    assert_raise ArgumentError do
+      Class.new do
+        include Sift
+        filter_on :without_ids, type: :scope, negate: true
+      end
+    end
+
+    assert_raise ArgumentError do
+      Class.new do
+        include Sift
+        filter_on :metadata, type: :jsonb, negate: true
+      end
+    end
+  end
 end

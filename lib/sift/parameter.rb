@@ -8,7 +8,7 @@ module Sift
       @type = type
       @internal_name = internal_name
       @allow_nil = allow_nil
-      @negate = negate
+      @negate = !!negate
     end
 
     def parse_options

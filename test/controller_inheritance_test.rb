@@ -51,4 +51,15 @@ class PostsInheritanceTest < ActionDispatch::IntegrationTest
     json = JSON.parse(@response.body, object_class: OpenStruct)
     assert_equal [1, 2, 3], json.map(&:priority)
   end
+
+  test "it inherits negated filter from parent controller" do
+    post1 = Post.create!
+    post2 = Post.create!
+
+    get("/posts_alt", params: { filters: { exclude_id: post1.id } })
+
+    json = JSON.parse(@response.body)
+    returned_ids = json.map { |p| p["id"] }
+    assert_equal [post2.id], returned_ids
+  end
 end

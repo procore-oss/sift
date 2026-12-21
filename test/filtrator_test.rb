@@ -292,4 +292,38 @@ class FiltratorTest < ActiveSupport::TestCase
 
     assert_equal Post.ordered_expired_before_and_priority("ASC", date: "2017-12-31", priority: 5).to_a, collection.to_a
   end
+
+  test "it does not activate a negated filter when the value is blank" do
+    post = Post.create!(title: "hello")
+    filter = Sift::Filter.new(:exclude_id, :int, :id, nil, nil, [], nil, negate: true)
+
+    ["", nil, []].each do |blank|
+      collection = Sift::Filtrator.filter(Post.all, { filters: { exclude_id: blank } }, [filter])
+
+      assert_equal [post], collection.to_a, "blank value #{blank.inspect} should leave the negated filter inactive"
+    end
+  end
+
+  test "it applies tap before negating a filter" do
+    post1 = Post.create!(title: "HELLO")
+    post2 = Post.create!(title: "WORLD")
+    filter = Sift::Filter.new(:exclude_title, :string, :title, nil, nil, [], ->(value, _params) { value.upcase }, negate: true)
+
+    collection = Sift::Filtrator.filter(Post.all, { filters: { exclude_title: "hello" } }, [filter])
+
+    assert_equal [post2], collection.to_a
+    refute_includes collection.to_a, post1
+  end
+
+  test "it runs default when negated filter param is omitted and negates when provided" do
+    post1 = Post.create!(priority: 1)
+    post2 = Post.create!(priority: 2)
+    filter = Sift::Filter.new(:exclude_priority, :int, :priority, ->(c) { c.where(priority: 1) }, nil, [], nil, negate: true)
+
+    default_collection = Sift::Filtrator.filter(Post.all, {}, [filter])
+    filtered_collection = Sift::Filtrator.filter(Post.all, { filters: { exclude_priority: 1 } }, [filter])
+
+    assert_equal [post1], default_collection.to_a
+    assert_equal [post2], filtered_collection.to_a
+  end
 end
