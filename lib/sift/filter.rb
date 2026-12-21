@@ -4,14 +4,25 @@ module Sift
   class Filter
     attr_reader :parameter, :default, :custom_validate, :scope_params
 
-    def initialize(param, type, internal_name, default, custom_validate = nil, scope_params = [], tap = ->(value, _params) { value }, allow_nil: false)
-      @parameter = Parameter.new(param, type, internal_name, allow_nil: allow_nil)
+    def initialize(
+      param,
+      type,
+      internal_name,
+      default,
+      custom_validate = nil,
+      scope_params = [],
+      tap = ->(value, _params) { value },
+      allow_nil: false,
+      negate: false
+    )
+      @parameter = Parameter.new(param, type, internal_name, allow_nil: allow_nil, negate: negate)
       @default = default
       @custom_validate = custom_validate
       @scope_params = scope_params
       @tap = tap
       raise ArgumentError, "scope_params must be an array of symbols" unless valid_scope_params?(scope_params)
       raise "unknown filter type: #{type}" unless type_validator.valid_type?
+      raise ArgumentError, "negate is not supported for :#{type} filters" if negate && [:scope, :jsonb].include?(type)
     end
 
     def validation(_sort)

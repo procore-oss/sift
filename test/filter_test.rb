@@ -83,4 +83,24 @@ class FilterTest < ActiveSupport::TestCase
 
     assert_equal false, filter.instance_variable_get("@tap").call(true, {})
   end
+
+  test "it defaults negate to false and accepts negate: true for column types" do
+    default_filter = Sift::Filter.new(:id, :int, :id, nil)
+    negated_filter = Sift::Filter.new(:exclude_id, :int, :id, nil, nil, [], nil, negate: true)
+
+    assert_equal false, default_filter.parameter.negate
+    assert_equal true, negated_filter.parameter.negate
+  end
+
+  test "it raises ArgumentError when negate is true for scope filters" do
+    assert_raise ArgumentError do
+      Sift::Filter.new(:without_ids, :scope, :without_ids, nil, nil, [], nil, negate: true)
+    end
+  end
+
+  test "it raises ArgumentError when negate is true for jsonb filters" do
+    assert_raise ArgumentError do
+      Sift::Filter.new(:metadata, :jsonb, :metadata, nil, nil, [], nil, negate: true)
+    end
+  end
 end

@@ -479,4 +479,117 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 1, json.size
     assert_equal post.id, json.first["id"]
   end
+
+  test "it excludes a single record with negate: true on int" do
+    post1 = Post.create!
+    post2 = Post.create!
+
+    get("/posts", params: { filters: { exclude_id: post1.id } })
+
+    json = JSON.parse(@response.body)
+    returned_ids = json.map { |p| p["id"] }
+    assert_equal [post2.id], returned_ids
+  end
+
+  test "it excludes multiple records by array with negate: true on int" do
+    post1 = Post.create!
+    post2 = Post.create!
+    post3 = Post.create!
+
+    get("/posts", params: { filters: { exclude_id: [post1.id, post2.id] } })
+
+    json = JSON.parse(@response.body)
+    returned_ids = json.map { |p| p["id"] }
+    assert_equal [post3.id], returned_ids
+  end
+
+  test "it excludes multiple records by JSON string array with negate: true on int" do
+    post1 = Post.create!
+    post2 = Post.create!
+    post3 = Post.create!
+
+    get("/posts", params: { filters: { exclude_id: "[#{post1.id},#{post2.id}]" } })
+
+    json = JSON.parse(@response.body)
+    returned_ids = json.map { |p| p["id"] }
+    assert_equal [post3.id], returned_ids
+  end
+
+  test "it combines filters[id] with negated filters[exclude_id]" do
+    post1 = Post.create!
+    post2 = Post.create!
+    _post3 = Post.create!
+
+    get("/posts", params: { filters: { id: [post1.id, post2.id], exclude_id: post1.id } })
+
+    json = JSON.parse(@response.body)
+    returned_ids = json.map { |p| p["id"] }
+    assert_equal [post2.id], returned_ids
+  end
+
+  test "it excludes an integer range with negate: true" do
+    post1 = Post.create!
+    post2 = Post.create!
+    post3 = Post.create!
+
+    get("/posts", params: { filters: { exclude_id: "#{post1.id}...#{post2.id}" } })
+
+    json = JSON.parse(@response.body)
+    returned_ids = json.map { |p| p["id"] }
+    assert_equal [post3.id], returned_ids
+  end
+
+  test "it validates negated int filters the same as positive int filters" do
+    get("/posts", params: { filters: { exclude_id: "invalid" } })
+
+    assert_equal "400", @response.code
+    json = JSON.parse(@response.body)
+    assert_equal({ "errors" => { "exclude_id" => ["must be integer, array of integers, or range"] } }, json)
+  end
+
+  test "it excludes matching strings with negate: true" do
+    Post.create!(title: "hello")
+    other = Post.create!(title: "world")
+
+    get("/posts", params: { filters: { exclude_title: "hello" } })
+
+    json = JSON.parse(@response.body)
+    returned_ids = json.map { |p| p["id"] }
+    assert_equal [other.id], returned_ids
+  end
+
+  test "it excludes null rows when negate: true is combined with allow_nil: true" do
+    Post.create!(priority: nil)
+    post_with_five = Post.create!(priority: 5)
+
+    get("/posts", params: { filters: { exclude_nullable_priority: "null" } })
+
+    json = JSON.parse(@response.body)
+    returned_ids = json.map { |p| p["id"] }
+    assert_equal [post_with_five.id], returned_ids
+  end
+
+  test "it excludes null rows and real values when negate: true is combined with allow_nil: true" do
+    Post.create!(priority: nil)
+    Post.create!(priority: 5)
+    post_with_ten = Post.create!(priority: 10)
+
+    get("/posts", params: { filters: { exclude_nullable_priority: ["null", 5] } })
+
+    json = JSON.parse(@response.body)
+    returned_ids = json.map { |p| p["id"] }
+    assert_equal [post_with_ten.id], returned_ids
+  end
+
+  test "it excludes JSON null element and real values when negate: true is combined with allow_nil: true" do
+    Post.create!(priority: nil)
+    Post.create!(priority: 5)
+    post_with_ten = Post.create!(priority: 10)
+
+    get("/posts", params: { filters: { exclude_nullable_priority: "[null,\"5\"]" } })
+
+    json = JSON.parse(@response.body)
+    returned_ids = json.map { |p| p["id"] }
+    assert_equal [post_with_ten.id], returned_ids
+  end
 end
