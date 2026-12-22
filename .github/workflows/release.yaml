@@ -23,7 +23,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     permissions:
-      contents: write # fac/ruby-gem-push-action pushes a version tag
+      contents: write # push the version tag and create the GitHub Release
     needs: version-check
     if: ${{ github.event_name == 'workflow_dispatch' || needs.version-check.outputs.changed == 'true' }}
     steps:
@@ -41,5 +41,17 @@ jobs:
           key: rubygems
           token: ${{ secrets.RUBY_GEMS_API_KEY }}
       - uses: fac/ruby-gem-push-action@b2b56ea12bd8eb96b1add0befca8a9726b652078 # v2
+        id: push
         with:
           key: rubygems
+      - name: Create GitHub Release
+        # pushed-version is empty when the version was already on RubyGems
+        if: ${{ steps.push.outputs.pushed-version != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.push.outputs.pushed-version }}
+        run: |
+          # Release notes are the version's section of the changelog
+          awk -v heading="## $VERSION" '$0 == heading { found = 1; next } /^## / { found = 0 } found' CHANGELOG.md > release-notes.md
+          gh release create "v$VERSION" --verify-tag --title "$VERSION" --notes-file release-notes.md
