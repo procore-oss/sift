@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Add `negate: true` option to `filter_on` to exclude matching records with `where.not(...)` (including `allow_nil: true` combinations). Raises `ArgumentError` on `:scope` and `:jsonb` filters.
+
 ## 1.2.2
 
 - `allow_nil: true` filters now accept a bare JSON `null` element in an array (`[null,"5"]`, `[null]`) as `IS NULL`, the same as the string `"null"`. Previously these requests failed validation with a 400. Blank values (`nil` / `""` / `[]`) are still never treated as `null`.

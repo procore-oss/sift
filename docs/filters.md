@@ -181,6 +181,36 @@ Filters without `allow_nil: true` are unaffected: `null` is treated as an ordina
 
 > JSONB columns already support null filtering without this option — see [Filter on JSONB Column](#filter-on-jsonb-column).
 
+## Negating Filters
+
+Setting `negate: true` on a column-backed filter excludes matching records with ActiveRecord `where.not(...)` instead of `where(...)`.
+
+```ruby
+class PostsController < ApplicationController
+  include Sift
+
+  filter_on :exclude_id, type: :int, internal_name: :id, negate: true
+end
+```
+
+With `negate: true`:
+
+- `?filters[exclude_id]=5` produces `WHERE id != 5`
+- `?filters[exclude_id]=[1,2]` or `?filters[exclude_id][]=1&filters[exclude_id][]=2` produces `WHERE id NOT IN (1, 2)`
+- `?filters[exclude_id]=1...5` produces `WHERE NOT (id BETWEEN 1 AND 5)`
+
+Validation and value parsing match the positive filter of the same `type`.
+
+When combined with `allow_nil: true`:
+
+- `?filters[exclude_priority]=null` produces `WHERE priority IS NOT NULL` (excludes only `NULL` rows)
+- `?filters[exclude_priority]=5` produces `WHERE priority IS NULL OR priority != 5` (excludes only `5`, keeping `NULL` rows)
+- `?filters[exclude_priority][]=null&filters[exclude_priority][]=5` produces `WHERE priority IS NOT NULL AND priority NOT IN (5)` (excludes both `NULL` and `5`)
+
+> Without `allow_nil: true`, standard SQL `!=` and `NOT IN` do not return rows where the column is `NULL`. Use `negate: true` on `NOT NULL` columns (such as primary keys), or add `allow_nil: true` on nullable columns to keep `NULL` rows unless `null` is explicitly excluded.
+
+`negate: true` is not supported for `type: :scope` or `type: :jsonb` and raises `ArgumentError`.
+
 ## Filter on JSONB Column
 
 Usually JSONB columns stores values as an Array or an Object (key-value), in both cases the parameter needs to be sent in a JSON format.

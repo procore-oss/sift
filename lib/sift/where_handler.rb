@@ -10,7 +10,9 @@ module Sift
       if @param.type == :jsonb
         apply_jsonb_conditions(collection, value)
       elsif @param.allow_nil
-        apply_null_aware_conditions(collection, value)
+        @param.negate ? apply_negated_null_aware_conditions(collection, value) : apply_null_aware_conditions(collection, value)
+      elsif @param.negate
+        collection.where.not(@param.internal_name => value)
       else
         collection.where(@param.internal_name => value)
       end
@@ -25,11 +27,27 @@ module Sift
 
       if has_null && non_null_values.any?
         collection.where(@param.internal_name => nil)
-                  .or(collection.where(@param.internal_name => non_null_values))
+          .or(collection.where(@param.internal_name => non_null_values))
       elsif has_null
         collection.where(@param.internal_name => nil)
       else
         collection.where(@param.internal_name => value)
+      end
+    end
+
+    def apply_negated_null_aware_conditions(collection, value)
+      values = value.is_a?(Array) ? value : [value]
+      has_null = values.any? { |v| null_value?(v) }
+      non_null_values = values.reject { |v| null_value?(v) }
+
+      if has_null && non_null_values.any?
+        collection.where.not(@param.internal_name => nil)
+          .where.not(@param.internal_name => non_null_values)
+      elsif has_null
+        collection.where.not(@param.internal_name => nil)
+      else
+        collection.where(@param.internal_name => nil)
+          .or(collection.where.not(@param.internal_name => value))
       end
     end
 

@@ -1,13 +1,14 @@
 module Sift
   # Value Object that wraps some handling of filter params
   class Parameter
-    attr_reader :param, :type, :internal_name, :allow_nil
+    attr_reader :param, :type, :internal_name, :allow_nil, :negate
 
-    def initialize(param, type, internal_name = param, allow_nil: false)
+    def initialize(param, type, internal_name = param, allow_nil: false, negate: false)
       @param = param
       @type = type
       @internal_name = internal_name
       @allow_nil = allow_nil
+      @negate = !!negate
     end
 
     def parse_options
