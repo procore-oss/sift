@@ -1,5 +1,7 @@
 ## Unreleased
 
+## 1.3.0
+
 - Add `negate: true` option to `filter_on` to exclude matching records with `where.not(...)` (including `allow_nil: true` combinations). Raises `ArgumentError` on `:scope` and `:jsonb` filters.
 
 ## 1.2.2
